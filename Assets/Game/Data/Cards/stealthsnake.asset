@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d062219bdb32d1a428e6ed0c1ce043db, type: 3}
+  m_Name: stealthsnake
+  m_EditorClassIdentifier: Assembly-CSharp::CardDefinition
+  cardID: stealthsnake
+  cardName: Stealth Snake
+  manaCost: 3
+  attack: 1400
+  health: 1900
+  artwork: {fileID: -1431523174128220143, guid: 2d0fa9c87f3eec147876d84ac4ece37a, type: 3}

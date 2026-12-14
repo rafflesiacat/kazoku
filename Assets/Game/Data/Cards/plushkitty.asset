@@ -20,8 +20,8 @@ MonoBehaviour:
   artwork: {fileID: -968690946691364349, guid: c5392dd895de28d4da99016cb0f75743, type: 3}
   cardType: 0
   abilities:
-  - abilityName: Potion
-    abilityDescription: When Plushkitty is summoned, you gain 2000 HP.
+  - abilityName: Damage
+    abilityDescription: When Plushkitty is summoned, deal 500 damage to a random enemy character.
     trigger: 0
     effects:
-    - {fileID: 11400000, guid: d05595379fa7af146b6be6016ab29b97, type: 2}
+    - {fileID: 11400000, guid: de16a754cc4c3744fa8a9b3c7e6c8edd, type: 2}

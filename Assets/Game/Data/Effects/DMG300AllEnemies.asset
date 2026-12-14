@@ -9,8 +9,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3a1341fc4d499e648ad0715c0c4b0186, type: 3}
-  m_Name: HealPot
-  m_EditorClassIdentifier: Assembly-CSharp::HealPlayerEffect
-  effectDescription: Heal 2000 HP.
-  healAmount: 2000
+  m_Script: {fileID: 11500000, guid: 74f1a5a001ab6e94eac3ff3ab235c82a, type: 3}
+  m_Name: DMG300AllEnemies
+  m_EditorClassIdentifier: Assembly-CSharp::DamageCharacterEffect
+  effectDescription: 
+  targetType: 10
+  damageAmount: 500

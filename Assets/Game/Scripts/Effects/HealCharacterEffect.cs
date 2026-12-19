@@ -13,6 +13,11 @@ public class HealCharacterEffect : CardEffect
     [SerializeField]
     [Min(0)]
     private int healAmount = 500;
+    public override EffectTarget TargetType =>
+    targetType;
+
+    public override bool RequiresManualTarget =>
+    EffectTargetResolver.RequiresManualTarget(targetType);
 
     public override void Execute(EffectContext context)
     {

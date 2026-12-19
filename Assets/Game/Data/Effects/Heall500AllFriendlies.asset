@@ -12,6 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 182e2aef98d375641ae0fdc8f4447d13, type: 3}
   m_Name: Heall500AllFriendlies
   m_EditorClassIdentifier: Assembly-CSharp::HealCharacterEffect
-  effectDescription: 
+  effectDescription: Give 500 HP to all friendly characters.
   targetType: 3
   healAmount: 500

@@ -12,6 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 74f1a5a001ab6e94eac3ff3ab235c82a, type: 3}
   m_Name: DMG300AllEnemies
   m_EditorClassIdentifier: Assembly-CSharp::DamageCharacterEffect
-  effectDescription: 
-  targetType: 10
-  damageAmount: 500
+  effectDescription: Deal 300 damage to all enemy characters.
+  targetType: 4
+  damageAmount: 300

@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 74f1a5a001ab6e94eac3ff3ab235c82a, type: 3}
-  m_Name: DMG500Random
+  m_Name: DMG500RandomE
   m_EditorClassIdentifier: Assembly-CSharp::DamageCharacterEffect
   effectDescription: 'Deal 500 damage to a random enemy character. '
   targetType: 10

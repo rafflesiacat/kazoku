@@ -9,6 +9,12 @@ public abstract class CardEffect : ScriptableObject
     public string EffectDescription =>
         effectDescription;
 
+    public virtual bool RequiresManualTarget =>
+        false;
+
+    public virtual EffectTarget TargetType =>
+        EffectTarget.Self;
+
     public abstract void Execute(
         EffectContext context
     );

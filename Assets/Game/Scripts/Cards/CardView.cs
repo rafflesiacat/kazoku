@@ -22,9 +22,16 @@ public class CardView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDrag
     private Coroutine tooltipFadeCoroutine;
     private Outline cardOutline;
     private Outline hoverPreviewOutline;
+
     [Header("Card Highlights")]
     [SerializeField] private float outlineFadeDuration = 0.2f;
+
+    [SerializeField]
+    private Color effectTargetOutlineColor =
+        new Color(1f, 0.85f, 0f, 1f);
+
     private Color targetOutlineColor = Color.clear;
+
     private GameObject hoverPreview;
     private Card cardData;
     private Transform originalParent;
@@ -152,10 +159,41 @@ public class CardView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDrag
         if (manager == null || cardData == null)
             return;
 
+        // Effect targeting takes highest priority.
+        if (manager.IsSelectingEffectTarget)
+        {
+            if (isOnBoard &&
+                !IsDefeated() &&
+                manager.IsValidEffectTarget(this))
+            {
+                SetCardOutline(
+                    effectTargetOutlineColor,
+                    true
+                );
+            }
+            else
+            {
+                SetCardOutline(
+                    targetOutlineColor,
+                    false
+                );
+            }
+
+            return;
+        }
+
+        // Suppress normal highlights during effect resolution.
+        if (manager.IsResolvingEffects)
+        {
+            SetCardOutline(targetOutlineColor, false);
+            return;
+        }
+
         // Field character highlights.
         if (isOnBoard)
         {
-            BoardSlot slot = GetComponentInParent<BoardSlot>();
+            BoardSlot slot =
+                GetComponentInParent<BoardSlot>();
 
             if (slot != null && !IsDefeated())
             {
@@ -615,7 +653,8 @@ public class CardView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDrag
         // Reject dragging when gameplay is unavailable.
         if (manager == null ||
             manager.IsGameOver ||
-            !manager.IsPlayerTurn)
+            !manager.IsPlayerTurn ||
+            manager.IsResolvingEffects)
         {
             ClearHandHover();
             return;
@@ -658,14 +697,15 @@ public class CardView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDrag
         {
             foreach (BoardSlot slot in boardSlots)
             {
-                if (slot.isPlayerSlot && slot.CanAcceptCard(this))
+                if (slot.isPlayerSlot &&
+                    slot.CanAcceptCard(this))
                 {
                     slot.ShowOutline();
                 }
             }
         }
     }
- 
+
     public void OnDrag(PointerEventData eventData)
     {
         if (!isDragging || isOnBoard)
@@ -830,7 +870,8 @@ public class CardView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDrag
             {
                 if (manager == null ||
                     manager.IsGameOver ||
-                    !manager.IsPlayerTurn)
+                    !manager.IsPlayerTurn ||
+                    manager.IsResolvingEffects)
                 {
                     ClearHandHover();
                 }
@@ -839,7 +880,9 @@ public class CardView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDrag
             return;
         }
 
-        if (eventData.button == PointerEventData.InputButton.Left)
+        // GameManager handles combat and effect targeting.
+        if (eventData.button ==
+            PointerEventData.InputButton.Left)
         {
             if (GameManager.Instance != null)
                 GameManager.Instance.HandleCardClick(this);
@@ -847,8 +890,21 @@ public class CardView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDrag
             return;
         }
 
-        if (eventData.button != PointerEventData.InputButton.Middle)
+        if (eventData.button !=
+            PointerEventData.InputButton.Middle)
+        {
             return;
+        }
+
+        GameManager gameManager = GameManager.Instance;
+
+        // Prevent field previews during effect resolution.
+        if (gameManager == null ||
+            gameManager.IsGameOver ||
+            gameManager.IsResolvingEffects)
+        {
+            return;
+        }
 
         if (fieldPreviewOpen)
         {
@@ -856,7 +912,8 @@ public class CardView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDrag
             return;
         }
 
-        if (fieldZoomOwner != null && fieldZoomOwner != this)
+        if (fieldZoomOwner != null &&
+            fieldZoomOwner != this)
         {
             fieldZoomOwner.CloseFieldPreview();
         }

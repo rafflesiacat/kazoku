@@ -1,3 +1,4 @@
+
 public class EffectContext
 {
     public GameManager Manager { get; }
@@ -10,6 +11,10 @@ public class EffectContext
 
     public PlayerState Opponent { get; }
 
+    public CardView SelectedTarget { get; private set; }
+
+    public bool HasSelectedTarget => SelectedTarget != null;
+
     public EffectContext(
         GameManager manager,
         CardView sourceView,
@@ -18,8 +23,24 @@ public class EffectContext
     {
         Manager = manager;
         SourceView = sourceView;
-        SourceCard = sourceView.GetCardData();
+
+        SourceCard = sourceView != null
+            ? sourceView.GetCardData()
+            : null;
+
         Owner = owner;
         Opponent = opponent;
+
+        SelectedTarget = null;
+    }
+
+    public void SetSelectedTarget(CardView target)
+    {
+        SelectedTarget = target;
+    }
+
+    public void ClearSelectedTarget()
+    {
+        SelectedTarget = null;
     }
 }

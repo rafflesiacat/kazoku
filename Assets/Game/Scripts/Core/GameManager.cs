@@ -38,6 +38,15 @@ public class GameManager : MonoBehaviour
 
     [Header("Card Effects")]
     [SerializeField] private EffectManager effectManager;
+    [SerializeField] private EffectTargetingManager effectTargetingManager;
+
+    public bool IsSelectingEffectTarget =>
+        effectTargetingManager != null &&
+        effectTargetingManager.IsSelectingTarget;
+
+    public bool IsResolvingEffects =>
+        effectManager != null &&
+        effectManager.IsResolvingEffects;
     
     private PlayerState playerState;
     private PlayerState opponentState;
@@ -53,7 +62,11 @@ public class GameManager : MonoBehaviour
     private bool canPlayerAttack = false;
     private bool isGameOver = false;
     public bool IsGameOver => isGameOver;
-    public bool CanPlayerAttack => canPlayerAttack && IsPlayerTurn && !isGameOver;
+    public bool CanPlayerAttack =>
+        canPlayerAttack &&
+        IsPlayerTurn &&
+        !isGameOver &&
+        !IsResolvingEffects;
     public CardView SelectedAttacker => selectedAttacker;
 
     private void Awake()
@@ -377,6 +390,81 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    public bool IsValidEffectTarget(CardView target)
+    {
+        if (isGameOver ||
+            !IsPlayerTurn ||
+            !IsSelectingEffectTarget ||
+            target == null)
+        {
+            return false;
+        }
+
+        EffectContext context =
+            effectTargetingManager.CurrentContext;
+
+        if (context == null ||
+            context.Owner != playerState)
+        {
+            return false;
+        }
+
+        return effectTargetingManager.IsValidTarget(target);
+    }
+
+    private void UpdateEffectTargetingState()
+    {
+        if (isGameOver || !IsSelectingEffectTarget)
+            return;
+
+        ClearAttackerSelection();
+
+        EffectContext context =
+            effectTargetingManager.CurrentContext;
+
+        if (context == null)
+            return;
+
+        if (context.Owner == playerState)
+        {
+            CardView.CloseActiveFieldPreview();
+
+            ShowBroadcast(
+                effectTargetingManager.GetSelectionPrompt()
+            );
+        }
+        else
+        {
+            ShowBroadcast(
+                "Opponent is selecting a target."
+            );
+        }
+    }
+
+    private void HandleEffectTargetClick(CardView target)
+    {
+        if (!IsValidEffectTarget(target))
+        {
+            ShowBroadcast("Invalid target!");
+            return;
+        }
+
+        bool selected =
+            effectTargetingManager.TrySelectTarget(target);
+
+        if (!selected)
+            return;
+
+        if (IsSelectingEffectTarget)
+        {
+            UpdateEffectTargetingState();
+        }
+        else if (!isGameOver && !IsResolvingEffects)
+        {
+            ShowBroadcast("Ability resolved!");
+        }
+    }
+
     public void HandleCardClick(CardView card)
     {
         if (isGameOver || !IsPlayerTurn)
@@ -385,7 +473,19 @@ public class GameManager : MonoBehaviour
         if (card == null || !card.IsOnBoard())
             return;
 
-        BoardSlot slot = card.GetComponentInParent<BoardSlot>();
+        // Effect targeting takes priority over combat.
+        if (IsSelectingEffectTarget)
+        {
+            HandleEffectTargetClick(card);
+            return;
+        }
+
+        // Prevent normal actions during effect resolution.
+        if (IsResolvingEffects)
+            return;
+
+        BoardSlot slot =
+            card.GetComponentInParent<BoardSlot>();
 
         if (slot == null)
             return;
@@ -402,8 +502,12 @@ public class GameManager : MonoBehaviour
 
     public bool IsValidAttackTarget(CardView target)
     {
-        if (isGameOver || !IsPlayerTurn)
+        if (isGameOver ||
+            !IsPlayerTurn ||
+            IsResolvingEffects)
+        {
             return false;
+        }
             
         if (!canPlayerAttack)
             return false;
@@ -443,8 +547,12 @@ public class GameManager : MonoBehaviour
 
     public void HandlePlayerClick(PlayerTarget target)
     {
-        if (isGameOver || !IsPlayerTurn)
+        if (isGameOver ||
+            !IsPlayerTurn ||
+            IsResolvingEffects)
+        {
             return;
+        }
 
         // No character has been selected.
         if (selectedAttacker == null)
@@ -487,8 +595,12 @@ public class GameManager : MonoBehaviour
     
     public void SelectAttacker(CardView card)
     {
-        if (isGameOver || !IsPlayerTurn)
+        if (isGameOver ||
+            !IsPlayerTurn ||
+            IsResolvingEffects)
+        {
             return;
+        }
 
         if (card == null)
             return;
@@ -581,8 +693,13 @@ public class GameManager : MonoBehaviour
 
     public bool HasEnoughMana(CardView cardView)
     {
-        if (isGameOver || !IsPlayerTurn || cardView == null)
+        if (isGameOver ||
+            !IsPlayerTurn ||
+            IsResolvingEffects ||
+            cardView == null)
+        {
             return false;
+        }
 
         return playerState.HasEnoughMana(
             cardView.GetManaCost()
@@ -614,9 +731,14 @@ public class GameManager : MonoBehaviour
 
     public bool TryPlayCard(CardView cardView, BoardSlot targetSlot)
     {
-        if (isGameOver || !IsPlayerTurn ||
-            cardView == null || targetSlot == null)
+        if (isGameOver ||
+            !IsPlayerTurn ||
+            IsResolvingEffects ||
+            cardView == null ||
+            targetSlot == null)
+        {
             return false;
+        }
 
         if (!targetSlot.isPlayerSlot)
             return false;
@@ -839,7 +961,16 @@ public class GameManager : MonoBehaviour
 
         effectManager.TriggerEffects(trigger, context);
 
-        Debug.Log("[EFFECT] Processing completed.");
+        if (IsSelectingEffectTarget)
+        {
+            Debug.Log("[EFFECT] Awaiting target selection.");
+
+            UpdateEffectTargetingState();
+        }
+        else if (!IsResolvingEffects)
+        {
+            Debug.Log("[EFFECT] Processing completed.");
+        }
     }
 
     public void DamageCharacter(CardView target, int amount)
@@ -893,7 +1024,8 @@ public class GameManager : MonoBehaviour
     {
         if (isGameOver ||
             !IsOpponentTurn ||
-            !canPlayerAttack)
+            !canPlayerAttack ||
+            IsResolvingEffects)
         {
             return false;
         }
@@ -982,15 +1114,147 @@ public class GameManager : MonoBehaviour
         DamagePlayer(damage);
     }
 
+    private CardView ChooseOpponentEffectTarget(List<CardView> validTargets, EffectTarget targetType)
+    {
+        if (validTargets == null ||
+            validTargets.Count == 0)
+        {
+            return null;
+        }
+
+        CardView bestTarget = validTargets[0];
+
+        switch (targetType)
+        {
+            case EffectTarget.SelectedEnemyCharacter:
+
+                // Prioritize enemies with the lowest HP.
+                foreach (CardView target in validTargets)
+                {
+                    if (target.GetCurrentHealth() <
+                        bestTarget.GetCurrentHealth())
+                    {
+                        bestTarget = target;
+                    }
+                }
+
+                break;
+
+            case EffectTarget.SelectedFriendlyCharacter:
+
+                // Prioritize friendly characters
+                // missing the most HP.
+                foreach (CardView target in validTargets)
+                {
+                    int missingHealth =
+                        target.GetMaxHealth() -
+                        target.GetCurrentHealth();
+
+                    int bestMissingHealth =
+                        bestTarget.GetMaxHealth() -
+                        bestTarget.GetCurrentHealth();
+
+                    if (missingHealth > bestMissingHealth)
+                    {
+                        bestTarget = target;
+                    }
+                }
+
+                break;
+
+            case EffectTarget.SelectedCharacter:
+
+                // Select a random eligible character.
+                bestTarget = validTargets[
+                    Random.Range(0, validTargets.Count)
+                ];
+
+                break;
+        }
+
+        return bestTarget;
+    }
+
+    private bool TryResolveOpponentEffectTarget()
+    {
+        if (isGameOver ||
+            !IsOpponentTurn ||
+            !IsSelectingEffectTarget ||
+            effectTargetingManager == null)
+        {
+            return false;
+        }
+
+        EffectContext context =
+            effectTargetingManager.CurrentContext;
+
+        if (context == null ||
+            context.Owner != opponentState)
+        {
+            return false;
+        }
+
+        List<CardView> validTargets =
+            effectTargetingManager.GetValidTargets();
+
+        if (validTargets.Count == 0)
+        {
+            return effectManager != null &&
+                effectManager.SkipUnavailableTarget();
+        }
+
+        CardView target = ChooseOpponentEffectTarget(
+            validTargets,
+            effectTargetingManager.CurrentTargetType
+        );
+
+        if (target == null)
+            return false;
+
+        Debug.Log(
+            "[AI] Selected effect target: " +
+            target.GetCardData().cardName
+        );
+
+        return effectTargetingManager.TrySelectTarget(target);
+    }
+
     private IEnumerator RunOpponentTurn()
     {
         Debug.Log("[AI] Opponent turn coroutine started.");
 
         yield return new WaitForSeconds(opponentActionDelay);
 
-        // Summon as many affordable characters as possible.
+        // Summon affordable characters and resolve their effects.
         while (!isGameOver && IsOpponentTurn)
         {
+            // Resolve pending manual effects first.
+            if (IsSelectingEffectTarget)
+            {
+                if (!TryResolveOpponentEffectTarget())
+                {
+                    Debug.LogError(
+                        "[AI] Unable to resolve pending effect target."
+                    );
+
+                    yield break;
+                }
+
+                yield return new WaitForSeconds(
+                    opponentActionDelay
+                );
+
+                continue;
+            }
+
+            // Wait for any other effect resolution.
+            if (IsResolvingEffects)
+            {
+                yield return null;
+                continue;
+            }
+
+            // Attempt another summon.
             if (!TryPlayOpponentCard())
                 break;
 
@@ -1002,6 +1266,31 @@ public class GameManager : MonoBehaviour
         // Attack using every eligible character.
         while (!isGameOver && IsOpponentTurn)
         {
+            // Resolve effects before continuing combat.
+            if (IsSelectingEffectTarget)
+            {
+                if (!TryResolveOpponentEffectTarget())
+                {
+                    Debug.LogError(
+                        "[AI] Unable to resolve pending effect target."
+                    );
+
+                    yield break;
+                }
+
+                yield return new WaitForSeconds(
+                    opponentActionDelay
+                );
+
+                continue;
+            }
+
+            if (IsResolvingEffects)
+            {
+                yield return null;
+                continue;
+            }
+
             if (!TryOpponentAttack())
                 break;
 
@@ -1017,7 +1306,9 @@ public class GameManager : MonoBehaviour
             opponentActionDelay
         );
 
-        if (!isGameOver && IsOpponentTurn)
+        if (!isGameOver &&
+            IsOpponentTurn &&
+            !IsResolvingEffects)
         {
             AdvanceTurn();
         }
@@ -1156,7 +1447,9 @@ public class GameManager : MonoBehaviour
     {
         Debug.Log("[AI] Attempting to summon a character.");
 
-        if (isGameOver || !IsOpponentTurn)
+        if (isGameOver ||
+            !IsOpponentTurn ||
+            IsResolvingEffects)
         {
             Debug.LogWarning("[AI] Cannot act right now.");
             return false;
@@ -1320,6 +1613,11 @@ public class GameManager : MonoBehaviour
         isGameOver = true;
         canPlayerAttack = false;
 
+        if (effectManager != null)
+        {
+            effectManager.ClearEffectQueue();
+        }
+
         ClearAttackerSelection();
 
         string result = playerWon ? "Victory!" : "Defeat!";
@@ -1335,6 +1633,12 @@ public class GameManager : MonoBehaviour
         if (isGameOver)
             return;
 
+        if (IsResolvingEffects)
+        {
+            ShowBroadcast("Resolve the current ability first!");
+            return;
+        }
+
         // Prevent the player from interrupting the AI.
         if (enableOpponentAI && IsOpponentTurn)
             return;
@@ -1344,7 +1648,7 @@ public class GameManager : MonoBehaviour
 
     private void AdvanceTurn()
     {
-        if (isGameOver)
+        if (isGameOver || IsResolvingEffects)
             return;
 
         ClearAttackerSelection();
